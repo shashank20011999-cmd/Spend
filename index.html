@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Expenses">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Expense Tracker</title>
+<style>
+:root{
+  --bg:#f3f5f0; --surface:#ffffff; --ink:#1d2a24; --muted:#6a766f;
+  --line:#dde3dc; --accent:#1f6f54; --accent-ink:#ffffff; --tint:#e3f0ea; --warn:#b3402d;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#121a16; --surface:#1b2520; --ink:#e8efe9; --muted:#93a198;
+    --line:#2c3a33; --accent:#4cb48a; --accent-ink:#0c1511; --tint:#1f3329; --warn:#e07a66;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Georgia,"Times New Roman",serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px 16px 48px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.tab{padding:18px 10px;font:700 1.25rem system-ui,sans-serif;background:var(--surface);color:var(--muted);border:2px solid var(--line);border-radius:12px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.panel[hidden]{display:none}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+h2{font-size:1.3rem;margin:0}
+label{display:block;font:600 1.1rem system-ui,sans-serif;color:var(--muted);margin:0 0 6px}
+.field{margin-bottom:20px}
+input{width:100%;padding:16px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:1.4rem system-ui,sans-serif}
+input.big{font-size:2.8rem;font-weight:700;padding:18px 16px}
+input:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+button{font-family:system-ui,sans-serif;cursor:pointer;border:0;border-radius:10px}
+.add{width:100%;background:var(--accent);color:var(--accent-ink);padding:24px;font-size:1.6rem;font-weight:700;border-radius:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{display:flex;align-items:stretch;background:var(--tint);border:2px solid var(--line);border-radius:999px;overflow:hidden}
+.chip.on{border-color:var(--accent)}
+.chip .pick{background:none;color:var(--ink);padding:12px 8px 12px 18px;font-size:1.15rem;font-weight:600;border-radius:0}
+.chip .rm{background:none;color:var(--muted);padding:12px 14px 12px 6px;font-size:1.1rem;border-radius:0}
+.toast{min-height:1.6em;margin-top:14px;text-align:center;font:600 1.15rem system-ui,sans-serif;color:var(--accent)}
+.today-sum{font:1.1rem system-ui,sans-serif;color:var(--muted);text-align:center;margin-top:4px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cal-head button{background:var(--tint);color:var(--ink);width:56px;height:56px;font-size:1.6rem}
+.cal-head strong{font:700 1.5rem system-ui,sans-serif}
+.month-total{font:1.1rem system-ui,sans-serif;color:var(--muted);margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.dow{font:600 0.9rem system-ui,sans-serif;color:var(--muted);text-align:center;padding:4px 0}
+.day{min-height:78px;padding:6px 2px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--ink);text-align:center;font:600 1.05rem system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:3px}
+.day.blank{visibility:hidden}
+.day .amt{font-size:0.8rem;font-weight:700;color:var(--accent);word-break:break-all;line-height:1.15}
+.day.has{background:var(--tint)}
+.day.today{border:3px solid var(--accent)}
+.day.sel{background:var(--accent);color:var(--accent-ink)}
+.day.sel .amt{color:var(--accent-ink)}
+.list-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.total{font:700 1.5rem system-ui,sans-serif;color:var(--accent)}
+ul{list-style:none;margin:8px 0 0;padding:0}
+li{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line);font-size:1.2rem}
+li .why{flex:1;word-break:break-word}
+li .a{font:700 1.2rem system-ui,sans-serif}
+li button{background:none;color:var(--warn);font-size:1.8rem;padding:4px 12px}
+.empty{color:var(--muted);padding:12px 0 2px;font-style:italic}
+@media (max-width:480px){.day{min-height:64px;font-size:0.95rem}.day .amt{font-size:0.7rem}input.big{font-size:2.4rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs" role="tablist">
+    <button class="tab" id="tabAdd" role="tab" aria-selected="true" aria-controls="addPanel">Add</button>
+    <button class="tab" id="tabCal" role="tab" aria-selected="false" aria-controls="calPanel">Calendar</button>
+  </div>
+
+  <section class="panel" id="addPanel" role="tabpanel">
+    <div class="card">
+      <form id="form">
+        <div class="field">
+          <label for="amount">Amount</label>
+          <input class="big" id="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" required>
+        </div>
+        <div class="field">
+          <label for="why">Spent on</label>
+          <div class="chips" id="chips"></div>
+          <input id="why" type="text" maxlength="80" placeholder="Lunch, bus fare, groceries…" required>
+        </div>
+        <div class="field">
+          <label for="date">Date</label>
+          <input id="date" type="date" required>
+        </div>
+        <button class="add" type="submit">Add expense</button>
+        <div class="toast" id="toast" aria-live="polite"></div>
+      </form>
+    </div>
+    <div class="today-sum" id="todaySum"></div>
+  </section>
+
+  <section class="panel" id="calPanel" role="tabpanel" hidden>
+    <div class="card">
+      <div class="cal-head">
+        <button id="prev" aria-label="Previous month">‹</button>
+        <strong id="monthLabel"></strong>
+        <button id="next" aria-label="Next month">›</button>
+      </div>
+      <div class="month-total" id="monthTotal"></div>
+      <div class="grid" id="grid"></div>
+    </div>
+    <div class="card">
+      <div class="list-head">
+        <h2 id="listTitle"></h2>
+        <span class="total" id="dayTotal"></span>
+      </div>
+      <ul id="list"></ul>
+    </div>
+  </section>
+</div>
+
+<script>
+const CURRENCY = "₹"; // change to "$", "€", etc.
+const KEY = "expenses-v1";
+let expenses = [];
+try { expenses = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { expenses = []; }
+
+const RKEY = "reasons-v1";
+let reasons;
+try { reasons = JSON.parse(localStorage.getItem(RKEY)); } catch (e) { reasons = null; }
+if (!Array.isArray(reasons)) reasons = ["Food", "Fuel", "Stationery", "Grocery"];
+expenses.forEach(x => { if (!reasons.some(r => r.toLowerCase() === x.why.toLowerCase())) reasons.push(x.why); });
+function saveReasons() { try { localStorage.setItem(RKEY, JSON.stringify(reasons)); } catch (e) {} }
+
+function renderChips() {
+  const count = r => expenses.filter(x => x.why.toLowerCase() === r.toLowerCase()).length;
+  const sorted = reasons.map((r, i) => ({r, i, c: count(r)})).sort((a, b) => b.c - a.c || a.i - b.i);
+  const box = $("chips");
+  box.innerHTML = "";
+  const cur = $("why").value.trim().toLowerCase();
+  sorted.forEach(({r}) => {
+    const chip = document.createElement("div");
+    chip.className = "chip" + (r.toLowerCase() === cur ? " on" : "");
+    const pick = document.createElement("button");
+    pick.type = "button"; pick.className = "pick"; pick.textContent = r;
+    pick.onclick = () => { $("why").value = r; renderChips(); $("amount").focus(); };
+    const rm = document.createElement("button");
+    rm.type = "button"; rm.className = "rm"; rm.textContent = "×"; rm.setAttribute("aria-label", "Remove " + r + " from suggestions");
+    rm.onclick = () => { reasons = reasons.filter(x => x !== r); saveReasons(); renderChips(); };
+    chip.append(pick, rm);
+    box.appendChild(chip);
+  });
+}
+
+const pad = n => String(n).padStart(2, "0");
+const iso = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const money = n => CURRENCY + (Math.round(n * 100) / 100).toLocaleString(undefined, {maximumFractionDigits: 2});
+const $ = id => document.getElementById(id);
+
+const todayISO = iso(new Date());
+let selected = todayISO;
+let view = new Date(); view.setDate(1);
+$("date").value = todayISO;
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(expenses)); } catch (e) {} }
+
+function showTab(name) {
+  const cal = name === "cal";
+  $("addPanel").hidden = cal; $("calPanel").hidden = !cal;
+  $("tabAdd").setAttribute("aria-selected", String(!cal));
+  $("tabCal").setAttribute("aria-selected", String(cal));
+  if (cal) render(); else updateToday();
+}
+$("tabAdd").onclick = () => showTab("add");
+$("tabCal").onclick = () => showTab("cal");
+
+function updateToday() {
+  const s = expenses.filter(x => x.date === todayISO).reduce((a, x) => a + x.amount, 0);
+  $("todaySum").textContent = "Spent today: " + money(s);
+}
+
+function render() {
+  const totals = {};
+  expenses.forEach(x => { totals[x.date] = (totals[x.date] || 0) + x.amount; });
+  const y = view.getFullYear(), m = view.getMonth();
+  $("monthLabel").textContent = view.toLocaleString(undefined, {month: "long", year: "numeric"});
+
+  let monthSum = 0;
+  const grid = $("grid");
+  grid.innerHTML = "";
+  ["S","M","T","W","T","F","S"].forEach(d => {
+    const e = document.createElement("div"); e.className = "dow"; e.textContent = d; grid.appendChild(e);
+  });
+  const first = new Date(y, m, 1).getDay();
+  const days = new Date(y, m + 1, 0).getDate();
+  for (let i = 0; i < first; i++) {
+    const b = document.createElement("div"); b.className = "day blank"; grid.appendChild(b);
+  }
+  for (let d = 1; d <= days; d++) {
+    const key = y + "-" + pad(m + 1) + "-" + pad(d);
+    const sum = totals[key] || 0;
+    monthSum += sum;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "day" + (sum ? " has" : "") + (key === todayISO ? " today" : "") + (key === selected ? " sel" : "");
+    btn.innerHTML = "<span>" + d + "</span>" + (sum ? '<span class="amt">' + money(sum) + "</span>" : "");
+    btn.onclick = () => { selected = key; render(); };
+    grid.appendChild(btn);
+  }
+  $("monthTotal").textContent = "Spent this month: " + money(monthSum);
+
+  const items = expenses.filter(x => x.date === selected);
+  const dt = new Date(selected + "T00:00:00");
+  $("listTitle").textContent = dt.toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short", year: "numeric"});
+  $("dayTotal").textContent = money(items.reduce((s, x) => s + x.amount, 0));
+  const list = $("list");
+  list.innerHTML = "";
+  if (!items.length) {
+    const e = document.createElement("div"); e.className = "empty"; e.textContent = "Nothing spent on this day."; list.appendChild(e);
+  }
+  items.forEach(x => {
+    const li = document.createElement("li");
+    const why = document.createElement("span"); why.className = "why"; why.textContent = x.why;
+    const a = document.createElement("span"); a.className = "a"; a.textContent = money(x.amount);
+    const del = document.createElement("button"); del.type = "button"; del.textContent = "×"; del.setAttribute("aria-label", "Delete expense");
+    del.onclick = () => { expenses = expenses.filter(e => e.id !== x.id); save(); render(); };
+    li.append(why, a, del);
+    list.appendChild(li);
+  });
+}
+
+let toastTimer;
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const amount = parseFloat($("amount").value);
+  const why = $("why").value.trim();
+  const date = $("date").value;
+  if (!(amount > 0) || !why || !date) return;
+  expenses.push({id: Date.now() + Math.random(), amount, why, date});
+  save();
+  if (!reasons.some(r => r.toLowerCase() === why.toLowerCase())) { reasons.push(why); saveReasons(); }
+  selected = date;
+  const d = new Date(date + "T00:00:00");
+  view = new Date(d.getFullYear(), d.getMonth(), 1);
+  $("amount").value = ""; $("why").value = "";
+  $("amount").focus();
+  $("toast").textContent = "Added " + money(amount) + " for " + why;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $("toast").textContent = ""; }, 3000);
+  updateToday();
+  renderChips();
+});
+$("why").addEventListener("input", renderChips);
+
+$("prev").onclick = () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); render(); };
+$("next").onclick = () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); render(); };
+
+updateToday();
+renderChips();
+render();
+</script>
+</body>
+</html>
